@@ -170,13 +170,18 @@ class _HubScreenState extends State<HubScreen> {
         ),
       ),
     );
-    if (ok != true || (sel.length == before.length && sel.containsAll(before))) return;
+    if (ok != true) return;
     setState(() => busy = true);
     try {
       final r = await HubApi().setGroupServers('${u['username']}', sel.toList());
       final m = await HubApi().mergedUsers();
       if (!mounted) return;
       setState(() => merged = m);
+      if (r is Map && r['unchanged'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Hub ထဲမှာ ဒီ Server စာရင်း အတိုင်း ရှိပြီးသား (အပြောင်းအလဲ မရှိ)\n${(r['servers'] as List?)?.join(', ') ?? ''}')));
+        return;
+      }
       final add = (r is Map ? r['added'] : null) ?? [], rem = (r is Map ? r['removed'] : null) ?? [];
       final reg = r is Map ? r['merge_registered'] : null;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
