@@ -137,6 +137,58 @@ class _HubScreenState extends State<HubScreen> {
     await _act('Renew', () => HubApi().extendGroup(u['username'], gb: double.tryParse(g.text) ?? 0, days: int.tryParse(d.text) ?? 0));
   }
 
+  Future<void> _editServers(Map<String, dynamic> u) async {
+    final all = servers ?? [];
+    final cur = (u['servers'] is List) ? (u['servers'] as List).map((e) => '$e').toSet() : <String>{};
+    final sel = <int>{for (final s in all) if (cur.contains('${s['name']}')) s['id'] as int};
+    final before = {...sel};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text('${u['username']} — Server ရွေး'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final s in all)
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  value: sel.contains(s['id']),
+                  title: Text('${s['name']}'),
+                  onChanged: (v) => setD(() => v == true ? sel.add(s['id'] as int) : sel.remove(s['id'])),
+                ),
+              SizedBox(height: 8),
+              Text('ထည့်ရင် အဲဒီ Server မှာ User ကို Hub က ဆောက်ပေးပါမယ် (GB/ရက် တူတူ)။ '
+                  'ဖြုတ်ရင် အဲဒီ Server က User ကို ဖျက်ပါမယ်၊ အဲဒီမှာ သုံးခဲ့တဲ့ GB ကိုလည်း စုစုပေါင်းကနေ ပယ်ပါမယ်။ အနည်းဆုံး ၂ ခု ကျန်ရမယ်။',
+                  style: TextStyle(fontSize: 12)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('မလုပ်တော့ပါ')),
+            FilledButton(onPressed: sel.length >= 2 ? () => Navigator.pop(ctx, true) : null, child: Text('Save')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || (sel.length == before.length && sel.containsAll(before))) return;
+    setState(() => busy = true);
+    try {
+      final r = await HubApi().setGroupServers('${u['username']}', sel.toList());
+      final m = await HubApi().mergedUsers();
+      if (!mounted) return;
+      setState(() => merged = m);
+      final add = (r is Map ? r['added'] : null) ?? [], rem = (r is Map ? r['removed'] : null) ?? [];
+      final reg = r is Map ? r['merge_registered'] : null;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('ထည့်: ${add.isEmpty ? '-' : add.join(', ')}\nဖြုတ်: ${rem.isEmpty ? '-' : rem.join(', ')}'
+              '${reg == false ? '\n(Link ပေါင်းတာ ခဏနောက်ကျနိုင်ပါတယ်၊ ၅ မိနစ်အတွင်း ပြန်စစ်ပါမယ်)' : ''}')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('မအောင်မြင်ပါ: ${HubApi.err(e)}')));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> _confirm(String msg, Future<void> Function() f, String label) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -178,6 +230,7 @@ class _HubScreenState extends State<HubScreen> {
             TextButton(onPressed: () => Clipboard.setData(ClipboardData(text: link)), child: Text('Link Copy')),
             TextButton(onPressed: () => Share.share('Username: $name\nLink:\n$link'), child: Text('ပို့')),
             TextButton(onPressed: busy ? null : () => _renew(u), child: Text('Renew')),
+            TextButton(onPressed: busy || servers == null ? null : () => _editServers(u), child: Text('Server ပြင်')),
             TextButton(
                 onPressed: busy ? null : () => _act(active ? 'ပိတ်' : 'ဖွင့်', () => HubApi().setGroupStatus(name, !active)),
                 child: Text(active ? 'ပိတ်' : 'ဖွင့်')),

@@ -55,6 +55,9 @@ class HubApi {
       _req('POST', '/groups/$u/extend', data: {'add_gb': gb, 'add_days': days});
   Future<void> setGroupStatus(String u, bool active) =>
       _req('POST', '/groups/$u/status', data: {'status': active ? 'active' : 'disabled'});
+  /// Sends the FINAL set of servers; the hub creates/deletes the user on panels to match.
+  Future<dynamic> setGroupServers(String u, List<int> ids) async =>
+      (await _req('POST', '/groups/$u/servers', data: {'server_ids': ids})).data;
   Future<void> resetGroup(String u) => _req('POST', '/groups/$u/reset');
   Future<void> deleteGroup(String u) => _req('DELETE', '/groups/$u');
 
